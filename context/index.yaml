@@ -1,0 +1,18 @@
+# Automatically generated context index for Utopia::Project guides.
+# Do not edit then files in this directory directly, instead edit the guides and then run `bake utopia:project:agent:context:update`.
+---
+description: Execute Protocol::HTTP applications across isolated execution contexts.
+metadata:
+  bug_tracker_uri: https://github.com/socketry/protocol-http-executor/issues
+  changelog_uri: https://github.com/socketry/protocol-http-executor/blob/main/releases.md
+  documentation_uri: https://socketry.github.io/protocol-http-executor/
+  source_code_uri: https://github.com/socketry/protocol-http-executor.git
+files:
+- path: getting-started.md
+  title: Getting Started
+  description: This guide explains how to execute `Protocol::HTTP` applications in
+    isolated threads or Ractors.
+- path: design-overview.md
+  title: Design Overview
+  description: This guide explains how `protocol-http-executor` preserves HTTP request,
+    response, streaming, error, and trailer semantics across an execution boundary.
