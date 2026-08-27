@@ -151,6 +151,30 @@ module ExecutorFixtures
 	end
 end
 
+describe Protocol::HTTP::Executor::Transport do
+	it "uses one independently half-closable body socket" do
+		client, worker_streams = subject.pair
+		worker = subject::Endpoint.new(*worker_streams)
+		
+		expect(worker_streams.size).to be == 2
+		
+		client.body.write(:request, "hello")
+		expect(worker.body.read).to be == [:request, "hello"]
+		
+		client.body.close_write
+		expect(worker.body.read).to be_nil
+		
+		worker.body.write(:response, "world")
+		expect(client.body.read).to be == [:response, "world"]
+		
+		worker.body.close_write
+		expect(client.body.read).to be_nil
+	ensure
+		client&.close
+		worker&.close
+	end
+end
+
 ExecutorBehavior = Sus::Shared("HTTP executor") do |executor_class|
 	include Sus::Fixtures::Async::ReactorContext
 	

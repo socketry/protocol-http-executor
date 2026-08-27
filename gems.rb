@@ -7,9 +7,6 @@ source "https://rubygems.org"
 
 gemspec
 
-gem "async", path: "../async"
-gem "protocol-http", path: "../protocol-http"
-
 group :maintenance, optional: true do
 	gem "bake-modernize"
 	gem "bake-gem"
@@ -26,4 +23,5 @@ group :test do
 	gem "rubocop-md"
 	gem "rubocop-socketry"
 	gem "sus-fixtures-async"
+	gem "bake-test"
 end

@@ -27,7 +27,7 @@ module Protocol
 					end
 					
 					body = if metadata = description[:body]
-						Body::Input.new(endpoint.input, headers, metadata)
+						Body::Input.new(endpoint.body, headers, metadata)
 					end
 					
 					interim_response = proc do |status, interim_headers|

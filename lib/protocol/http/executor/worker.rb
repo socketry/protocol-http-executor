@@ -16,7 +16,7 @@ module Protocol
 				# Run the application using the given transport streams.
 				#
 				# @parameter application [Interface(:call)] The HTTP application.
-				# @parameter streams [Array(IO)] The control, input, and output streams.
+				# @parameter streams [Array(IO)] The control and bidirectional body streams.
 				def self.run(application, streams)
 					endpoint = Transport::Endpoint.new(*streams)
 					
@@ -67,7 +67,7 @@ module Protocol
 					end
 				rescue => error
 					if response
-						write_error(endpoint.output, error)
+						write_error(endpoint.body, error)
 						response.close(error)
 					else
 						write_error(endpoint.control, error)
@@ -91,10 +91,10 @@ module Protocol
 					
 					case mode
 					when :read
-						response.body.each{|chunk| endpoint.output.write(:chunk, chunk)}
+						response.body.each{|chunk| endpoint.body.write(:chunk, chunk)}
 					when :stream
-						input = Body::StreamInput.new(endpoint.input, request.headers)
-						output = Body::StreamOutput.new(endpoint.output)
+						input = Body::StreamInput.new(endpoint.body, request.headers)
+						output = Body::StreamOutput.new(endpoint.body)
 						stream = ::Protocol::HTTP::Body::Stream.new(input, output)
 						response.body.call(stream)
 					else
@@ -102,10 +102,10 @@ module Protocol
 					end
 					
 					trailers = response.headers.trailer.to_a
-					endpoint.output.write(:trailers, trailers) unless trailers.empty?
-					endpoint.output.write(:end)
+					endpoint.body.write(:trailers, trailers) unless trailers.empty?
+					endpoint.body.close_write
 				rescue => error
-					write_error(endpoint.output, error)
+					write_error(endpoint.body, error)
 				ensure
 					response.close(error)
 				end

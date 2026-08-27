@@ -89,13 +89,18 @@ module Protocol
 						unless @mode
 							@mode = mode
 							@execution.control.write(:consume, mode)
+							@execution.close_input if mode == :read
 						end
 					end
 					
 					def read_output
 						loop do
-							message = @execution.output.read
-							raise ClosedError unless message
+							message = @execution.body.read
+							unless message
+								@finished = true
+								@execution.finish
+								return nil
+							end
 							
 							type, payload = message
 							
@@ -104,10 +109,6 @@ module Protocol
 								return payload
 							when :trailers
 								apply_trailers(payload)
-							when :end
-								@finished = true
-								@execution.finish
-								return nil
 							when :error
 								@finished = true
 								@execution.finish

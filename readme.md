@@ -11,7 +11,7 @@ Execute `Protocol::HTTP` applications in isolated threads or Ractors while prese
   - Preserve metadata, peer addresses, interim responses, errors, protocol upgrades, and trailers.
   - Use the same semantic transport for thread-per-request and Ractor-per-request execution.
 
-Each request uses three Unix socket pairs: a bidirectional control channel, a request/input body channel, and a response/output body channel. Keeping body traffic separate avoids competing readers while allowing request and response data to flow concurrently.
+Each request uses two Unix socket pairs: a bidirectional control channel and a full-duplex body channel. The caller writes request data while reading response data, with socket half-closure representing the final EOF in each direction.
 
 ## Usage
 
@@ -35,6 +35,7 @@ Please see the [project releases](https://socketry.github.io/protocol-http-execu
 
   - Add thread-per-request and Ruby head/4.1 Ractor-per-request HTTP execution.
   - Preserve streamed request and response bodies, interim responses, errors, protocols, peer addresses, and trailers across the execution boundary.
+  - Use a full-duplex body socket with independent half-closure for request and response EOF.
 
 ## Contributing
 

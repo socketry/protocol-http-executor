@@ -8,35 +8,29 @@ require "socket"
 module Protocol
 	module HTTP
 		module Executor
-			# A per-request transport with independent control, input, and output channels.
+			# A per-request transport with independent control and full-duplex body channels.
 			module Transport
 				# One endpoint of an execution transport.
 				class Endpoint
 					# Initialize an endpoint from its connected IO objects.
 					#
 					# @parameter control [IO] The bidirectional control stream.
-					# @parameter input [IO] The request/input body stream.
-					# @parameter output [IO] The response/output body stream.
-					def initialize(control, input, output)
+					# @parameter body [IO] The bidirectional request and response body stream.
+					def initialize(control, body)
 						@control = Channel.new(control)
-						@input = Channel.new(input)
-						@output = Channel.new(output)
+						@body = Channel.new(body)
 					end
 					
 					# @attribute [Channel] The bidirectional control channel.
 					attr :control
 					
-					# @attribute [Channel] The request/input body channel.
-					attr :input
-					
-					# @attribute [Channel] The response/output body channel.
-					attr :output
+					# @attribute [Channel] The bidirectional body channel.
+					attr :body
 					
 					# Close all channels.
 					def close
 						@control.close
-						@input.close
-						@output.close
+						@body.close
 					end
 				end
 				
@@ -45,11 +39,10 @@ module Protocol
 				# @returns [Array(Endpoint, Array(IO))] The client endpoint and worker IO objects.
 				def self.pair
 					client_control, worker_control = Socket.pair(:UNIX, :STREAM, 0)
-					client_input, worker_input = Socket.pair(:UNIX, :STREAM, 0)
-					worker_output, client_output = Socket.pair(:UNIX, :STREAM, 0)
+					client_body, worker_body = Socket.pair(:UNIX, :STREAM, 0)
 					
-					client = Endpoint.new(client_control, client_input, client_output)
-					worker = [worker_control, worker_input, worker_output]
+					client = Endpoint.new(client_control, client_body)
+					worker = [worker_control, worker_body]
 					
 					return client, worker
 				end

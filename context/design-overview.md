@@ -6,15 +6,14 @@ This guide explains how `protocol-http-executor` preserves HTTP request, respons
 
 Thread and Ractor execution use the same worker and transport protocol. Only the mechanism which creates the isolated execution context differs. Keeping this boundary common allows a future fixed-size pool to dispatch the same per-request transport to an idle worker.
 
-Each request receives three connected Unix socket pairs:
+Each request receives two connected Unix socket pairs:
 
 | Channel | Direction | Purpose |
 |---|---|---|
 | Control | Bidirectional | Request and response heads, interim responses, consumption mode, and cancellation. |
-| Input | Caller to worker | Initial request-body chunks, request trailers, and upgraded-stream input. |
-| Output | Worker to caller | Response-body chunks, response trailers, and post-head errors. |
+| Body | Bidirectional | Request and upgraded-stream input flows to the worker; response chunks, trailers, and post-head errors flow to the caller. |
 
-Separating body traffic prevents a control reader from consuming body events and allows request input and response output to flow concurrently. Socket buffering provides bounded operating-system backpressure and integrates with the Ruby fiber scheduler.
+Separating control and body traffic prevents control events from being delayed by body frames. The full-duplex body socket allows request input and response output to flow concurrently, while `shutdown(SHUT_WR)` represents the final EOF independently in each direction. Socket buffering provides bounded operating-system backpressure and integrates with the Ruby fiber scheduler.
 
 ## Request and Response Phases
 
@@ -34,7 +33,8 @@ sequenceDiagram
 	end
 	Worker->>Caller: Response head
 	Caller->>Worker: Read or direct-stream mode
-	Worker->>Caller: Body chunks, trailers, EOF
+	Worker->>Caller: Body chunks and trailers
+	Worker-->>Caller: Shutdown write direction
 ```
 
 Request and response heads contain their initial header fields only. Trailer fields remain delayed until the corresponding body reaches EOF. Empty bodies are omitted so the application observes a normal `nil` body rather than a synthetic stream.
@@ -45,7 +45,9 @@ A normal response body is consumed by reading chunks. A streamable response body
 
   - The input task completes any initial request body before reading upgraded-stream input.
   - The worker exposes both phases as one readable stream to the application.
-  - Response output uses its own channel and can progress independently.
+  - Response output uses the opposite direction of the full-duplex body socket and can progress independently.
+
+The initial request-body boundary remains an explicit event because upgraded-stream input can follow it. Once no more data can follow in a direction, the sender shuts down that socket direction and the receiver observes a normal EOF.
 
 This ordering preserves the HTTP message boundary while still supporting protocols which take over the connection after the response head.
 

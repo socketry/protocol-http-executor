@@ -23,6 +23,7 @@ module Protocol
 					@request = request
 					@parent = parent
 					@input_task = nil
+					@input_close_task = nil
 					@finished = false
 					@mutex = Mutex.new
 				end
@@ -32,9 +33,9 @@ module Protocol
 					@endpoint.control
 				end
 				
-				# @attribute [Channel] The response output channel.
-				def output
-					@endpoint.output
+				# @attribute [Channel] The bidirectional body channel.
+				def body
+					@endpoint.body
 				end
 				
 				# Start the worker request and wait for the response head.
@@ -65,16 +66,24 @@ module Protocol
 						@input_task&.wait
 						
 						while chunk = read_stream_chunk(stream)
-							@endpoint.input.write(:stream_chunk, chunk)
+							body.write(:stream_chunk, chunk)
 						end
-						
-						@endpoint.input.write(:stream_end)
 					rescue => error
 						begin
-							@endpoint.input.write(:stream_error, RemoteError.dump(error))
+							body.write(:stream_error, RemoteError.dump(error))
 						rescue ClosedError
 							# The worker has already finished:
 						end
+					ensure
+						body.close_write
+					end
+				end
+				
+				# Finish the request direction once the initial request body has been forwarded.
+				def close_input
+					@input_close_task ||= @parent.async do
+						@input_task&.wait
+						body.close_write
 					end
 				end
 				
@@ -83,6 +92,7 @@ module Protocol
 					return unless transition_to_finished
 					
 					@input_task&.cancel
+					@input_close_task&.cancel
 					@endpoint.close
 					@backend.join
 					return nil
@@ -101,6 +111,7 @@ module Protocol
 					end
 					
 					@input_task&.cancel
+					@input_close_task&.cancel
 					@request.close(error)
 					@endpoint.close
 					return nil
@@ -174,15 +185,15 @@ module Protocol
 				
 				def forward_request_body(body)
 					while chunk = body.read
-						@endpoint.input.write(:chunk, chunk)
+						self.body.write(:chunk, chunk)
 					end
 					
 					trailers = @request.headers.trailer.to_a
-					@endpoint.input.write(:trailers, trailers) unless trailers.empty?
-					@endpoint.input.write(:end)
+					self.body.write(:trailers, trailers) unless trailers.empty?
+					self.body.write(:end)
 				rescue => error
 					begin
-						@endpoint.input.write(:error, RemoteError.dump(error))
+						self.body.write(:error, RemoteError.dump(error))
 					rescue ClosedError
 						# The worker has stopped reading the request body:
 					end

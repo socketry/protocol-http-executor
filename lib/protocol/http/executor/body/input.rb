@@ -75,7 +75,7 @@ module Protocol
 						return if @closed
 						
 						@closed = true
-						@channel.close unless @finished
+						@channel.close_read unless @finished
 					end
 					
 					private
@@ -106,7 +106,10 @@ module Protocol
 						
 						loop do
 							message = @channel.read
-							raise ClosedError unless message
+							unless message
+								@closed = true
+								return nil
+							end
 							
 							type, payload = message
 							
@@ -119,9 +122,6 @@ module Protocol
 							when :end
 								# The request body ended; an upgraded stream may follow:
 								next
-							when :stream_end
-								@closed = true
-								return nil
 							when :error, :stream_error
 								@closed = true
 								raise RemoteError.new(payload)
@@ -136,7 +136,7 @@ module Protocol
 						return if @closed
 						
 						@closed = true
-						@channel.close
+						@channel.close_read
 					end
 				end
 			end

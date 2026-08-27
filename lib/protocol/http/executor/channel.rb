@@ -3,6 +3,8 @@
 # Released under the MIT License.
 # Copyright, 2026, by Samuel Williams.
 
+require "socket"
+
 module Protocol
 	module HTTP
 		module Executor
@@ -18,7 +20,8 @@ module Protocol
 				def initialize(io)
 					@io = io
 					@write_mutex = Mutex.new
-					@closed = false
+					@read_closed = false
+					@write_closed = false
 				end
 				
 				# Send a typed message.
@@ -35,7 +38,7 @@ module Protocol
 					frame = [data.bytesize].pack(HEADER_FORMAT) << data
 					
 					@write_mutex.synchronize do
-						raise ClosedError if @closed
+						raise ClosedError if @write_closed
 						
 						write_all(frame)
 					end
@@ -49,8 +52,13 @@ module Protocol
 				#
 				# @returns [Array(Symbol, Object) | Nil] The next message, or `nil` after a clean close.
 				def read
+					return nil if @read_closed
+					
 					header = read_exactly(HEADER_SIZE, eof: true)
-					return nil unless header
+					unless header
+						@read_closed = true
+						return nil
+					end
 					
 					length = header.unpack1(HEADER_FORMAT)
 					if length > MAXIMUM_FRAME_SIZE
@@ -62,11 +70,34 @@ module Protocol
 					raise ClosedError, error.message
 				end
 				
+				# Shut down the reading direction while leaving the writing direction available.
+				def close_read
+					return if @read_closed
+					
+					@read_closed = true
+					@io.shutdown(::Socket::SHUT_RD)
+				rescue IOError, SystemCallError
+					# The channel was already closed concurrently:
+				end
+				
+				# Shut down the writing direction while leaving the reading direction available.
+				def close_write
+					@write_mutex.synchronize do
+						return if @write_closed
+						
+						@write_closed = true
+						@io.shutdown(::Socket::SHUT_WR)
+					end
+				rescue IOError, SystemCallError
+					# The channel was already closed concurrently:
+				end
+				
 				# Close the underlying IO object.
 				def close
-					return if @closed
+					return if @io.closed?
 					
-					@closed = true
+					@read_closed = true
+					@write_closed = true
 					@io.close
 				rescue IOError
 					# The channel was already closed concurrently:
@@ -74,7 +105,7 @@ module Protocol
 				
 				# @returns [Boolean] Whether the channel has been closed.
 				def closed?
-					@closed || @io.closed?
+					(@read_closed && @write_closed) || @io.closed?
 				end
 				
 				private
