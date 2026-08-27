@@ -16,6 +16,10 @@ group :maintenance, optional: true do
 	gem "decode"
 end
 
+group :development do
+	gem "async-http"
+end
+
 group :test do
 	gem "covered"
 	gem "sus"
