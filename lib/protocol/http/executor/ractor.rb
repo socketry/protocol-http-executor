@@ -35,9 +35,7 @@ module Protocol
 				private
 				
 				def spawn(worker_streams)
-					worker = ::Ractor.new(@delegate, worker_streams, name: "protocol-http-executor") do |application, streams|
-						Protocol::HTTP::Executor::Worker.run(application, streams)
-					end
+					worker = ::Ractor.new(@delegate, worker_streams, name: "protocol-http-executor"){|application, streams| Protocol::HTTP::Executor::Worker.run(application, streams)}
 					
 					# Ractor arguments receive duplicated descriptors; close this context's copies:
 					worker_streams.each(&:close)

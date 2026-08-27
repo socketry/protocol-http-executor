@@ -32,6 +32,7 @@ module Protocol
 				# @parameter application [Interface(:call)] The HTTP application.
 				# @parameter endpoint [Transport::Endpoint] The worker endpoint.
 				def self.execute(application, endpoint)
+					response_started = false
 					message = endpoint.control.read
 					raise ClosedError unless message
 					
@@ -59,6 +60,7 @@ module Protocol
 						body: body_metadata,
 						protocol: response.protocol,
 					})
+					response_started = true
 					
 					if body_metadata
 						consume(response, request, endpoint)
@@ -66,11 +68,16 @@ module Protocol
 						response.close
 					end
 				rescue => error
-					if response
+					if response_started
 						write_error(endpoint.body, error)
-						response.close(error)
 					else
 						write_error(endpoint.control, error)
+					end
+					
+					begin
+						response&.close(error)
+					rescue
+						# The original error has already been reported:
 					end
 				ensure
 					request&.close

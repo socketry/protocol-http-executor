@@ -54,6 +54,64 @@ module ExecutorFixtures
 		end
 	end
 	
+	# A request body which fails before producing a chunk.
+	class FailingBody < Protocol::HTTP::Body::Readable
+		# Fail while reading the body.
+		def read
+			raise "request body failed"
+		end
+	end
+	
+	# An IO-style duplex stream which uses `readpartial` rather than `read_partial`.
+	class DuplexStream
+		# Initialize the stream with input chunks.
+		def initialize(chunks = [], error: nil)
+			@chunks = chunks
+			@error = error
+			@output = +""
+			@closed = false
+		end
+		
+		# Read the next input chunk.
+		def readpartial(size)
+			raise @error if @error
+			raise EOFError if @chunks.empty?
+			
+			return @chunks.shift
+		end
+		
+		# Write an output chunk.
+		def write(chunk)
+			@output << chunk
+			return chunk.bytesize
+		end
+		
+		# Flush pending output.
+		def flush
+		end
+		
+		# Close the stream.
+		def close(error = nil)
+			@closed = true
+		end
+		
+		# @attribute [String] The collected output.
+		attr :output
+		
+		# @returns [Boolean] Whether the stream was closed.
+		def closed?
+			@closed
+		end
+	end
+	
+	# A duplex stream exposing the Protocol::HTTP `read_partial` interface.
+	class PartialStream < DuplexStream
+		# Read the next input chunk.
+		def read_partial
+			readpartial(64 * 1024)
+		end
+	end
+	
 	# A request with an explicit peer address.
 	class PeerRequest < Protocol::HTTP::Request
 		# Initialize the request with a peer.
@@ -88,6 +146,13 @@ module ExecutorFixtures
 			when "/response-trailers"
 				headers = Protocol::HTTP::Headers["trailer" => "etag"]
 				Protocol::HTTP::Response[200, headers: headers, body: TrailerBody.new(headers)]
+			when "/empty-response-trailers"
+				headers = Protocol::HTTP::Headers["trailer" => "etag"]
+				headers.trailer!
+				headers.add("etag", "empty-response-tag", trailer: true)
+				Protocol::HTTP::Response[204, headers: headers]
+			when "/request-trailers"
+				Protocol::HTTP::Response[200, body: [request.headers["etag"].to_s]]
 			when "/error-before"
 				raise "application failed"
 			when "/error-after"
@@ -225,6 +290,16 @@ ExecutorBehavior = Sus::Shared("HTTP executor") do |executor_class|
 		expect(response.read).to be == "hello world"
 	end
 	
+	it "preserves trailers on a request without a body" do
+		headers = Protocol::HTTP::Headers["trailer" => "etag"]
+		headers.trailer!
+		headers.add("etag", "request-tag", trailer: true)
+		
+		response = executor.call(Protocol::HTTP::Request["GET", "/request-trailers", headers: headers])
+		
+		expect(response.read).to be == "request-tag"
+	end
+	
 	it "forwards interim responses" do
 		interim = []
 		request = Protocol::HTTP::Request["GET", "/interim", interim_response: proc{|status, headers| interim << [status, headers["link"]]}]
@@ -238,6 +313,13 @@ ExecutorBehavior = Sus::Shared("HTTP executor") do |executor_class|
 		
 		expect(response.read).to be == "response-body"
 		expect(response.headers.trailer.to_a).to be == [["etag", "response-tag"]]
+	end
+	
+	it "preserves trailers on a response without a body" do
+		response = executor.call(Protocol::HTTP::Request["GET", "/empty-response-trailers"])
+		
+		expect(response.status).to be == 204
+		expect(response.headers.trailer.to_a).to be == [["etag", "empty-response-tag"]]
 	end
 	
 	it "reports application errors before the response" do
@@ -255,17 +337,43 @@ ExecutorBehavior = Sus::Shared("HTTP executor") do |executor_class|
 		end.to raise_exception(Protocol::HTTP::Executor::RemoteError, message: be =~ /response body failed/)
 	end
 	
+	it "reports request body errors" do
+		request = Protocol::HTTP::Request["POST", "/echo", body: ExecutorFixtures::FailingBody.new]
+		
+		expect do
+			executor.call(request)
+		end.to raise_exception(Protocol::HTTP::Executor::RemoteError, message: be =~ /request body failed/)
+	end
+	
 	it "supports direct bidirectional streaming" do
 		request = Protocol::HTTP::Request["GET", "/stream", body: ["request-"], protocol: "example"]
 		response = executor.call(request)
-		output = Protocol::HTTP::Body::Writable.new
-		stream = Protocol::HTTP::Body::Stream.new(Protocol::HTTP::Body::Buffered.wrap("stream"), output)
+		stream = ExecutorFixtures::DuplexStream.new(["stream"])
 		
 		expect(response.body).to be(:stream?)
 		response.body.call(stream)
 		
 		expect(response.protocol).to be == "example"
-		expect(output.join).to be == "request-stream"
+		expect(stream.output).to be == "request-stream"
+		expect(stream).to be(:closed?)
+	end
+	
+	it "forwards upgraded-stream input errors" do
+		response = executor.call(Protocol::HTTP::Request["GET", "/stream"])
+		stream = ExecutorFixtures::DuplexStream.new(error: RuntimeError.new("stream input failed"))
+		
+		response.body.call(stream)
+		
+		expect(stream).to be(:closed?)
+	end
+	
+	it "supports protocol-style upgraded streams" do
+		response = executor.call(Protocol::HTTP::Request["GET", "/stream"])
+		stream = ExecutorFixtures::PartialStream.new(["protocol-stream"])
+		
+		response.body.call(stream)
+		
+		expect(stream.output).to be == "protocol-stream"
 	end
 	
 	it "closes an unfinished request body when the response is abandoned" do
