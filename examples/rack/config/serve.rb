@@ -6,10 +6,9 @@
 require "protocol/http/executor"
 require "protocol/rack"
 
-require_relative "../application"
-
 backend = ENV.fetch("BACKEND", "Inline")
-rack_application = Protocol::Rack::Adapter.new(RackApplication)
+rackup_path = File.expand_path("../config.ru", __dir__)
+rack_application = Protocol::Rack::Adapter.new(Protocol::Rack::Adapter.parse_file(rackup_path))
 
 # Bridge the Protocol::HTTP middleware lifecycle to the Rack application:
 def rack_application.close

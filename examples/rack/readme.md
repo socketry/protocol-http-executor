@@ -2,15 +2,20 @@
 
 This example runs the same Rack application inline, in a thread per request, or in a Ractor per request.
 
-The application is defined in [application.rb](application.rb). The conventional [config.ru](config.ru) only exposes it to Rack-compatible servers:
+The Rack application is defined directly in the conventional [config.ru](config.ru):
 
 ``` ruby
-require_relative "application"
+module RackApplication
+	def self.call(environment)
+		body = "Hello World from Rack!\n"
+		return [200, {"content-type" => "text/plain"}, [body]]
+	end
+end
 
 run RackApplication
 ```
 
-Falcon discovers [config/serve.rb](config/serve.rb) instead. This is a Protocol::HTTP middleware configuration which loads `RackApplication` directly, adapts it using `Protocol::Rack::Adapter`, and installs the selected executor without loading `config.ru`.
+Falcon discovers [config/serve.rb](config/serve.rb) first. This Protocol::HTTP middleware configuration parses `config.ru` using `Protocol::Rack::Adapter`, then installs the selected executor around the adapted Rack application.
 
 ## Running the Server
 
