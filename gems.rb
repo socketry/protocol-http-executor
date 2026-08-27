@@ -18,6 +18,7 @@ end
 
 group :development do
 	gem "async-http"
+	gem "falcon"
 end
 
 group :test do

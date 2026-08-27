@@ -15,6 +15,9 @@ module Busy
 	
 	module_function
 	
+	def close
+	end
+	
 	def call(request)
 		path, _, query = request.path.partition("?")
 		return Protocol::HTTP::Response[404] unless path == "/busy"

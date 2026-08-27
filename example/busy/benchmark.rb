@@ -14,11 +14,18 @@ require "tempfile"
 require "timeout"
 require "uri"
 
-MODES = %w[inline threaded ractored].freeze
 REQUESTS = Integer(ENV.fetch("BUSY_REQUESTS", "120"))
 CONCURRENCY = Integer(ENV.fetch("BUSY_CONCURRENCY", "12"))
 CPU = Integer(ENV.fetch("BUSY_CPU", "2000000"))
 IO_DELAY = Float(ENV.fetch("BUSY_IO", "50"))
+PROCESSES = Integer(ENV.fetch("BUSY_PROCESSES", Etc.nprocessors.to_s))
+
+CONFIGURATIONS = [
+	["Inline", 1],
+	["Threaded", 1],
+	["Ractored", 1],
+	["Inline", PROCESSES],
+].uniq.freeze
 
 WORKLOADS = [
 	["CPU", "/busy?cpu=#{CPU}&io=0"],
@@ -58,13 +65,13 @@ def wait_until_ready(endpoint, pid, log)
 end
 
 def stop_server(pid)
-	Process.kill(:INT, pid)
+	Process.kill(:INT, -pid)
 	Timeout.timeout(5){Process.wait(pid)}
 rescue Errno::ECHILD, Errno::ESRCH
 	# The server has already exited:
 rescue Timeout::Error
 	begin
-		Process.kill(:TERM, pid)
+		Process.kill(:TERM, -pid)
 	rescue Errno::ESRCH
 		# The server exited after the timeout:
 	end
@@ -124,20 +131,25 @@ def percentile(values, percentage)
 	return values.fetch(index)
 end
 
-def benchmark(mode, endpoint_url, expectations)
+def benchmark(backend, processes, endpoint_url, expectations)
 	endpoint = Async::HTTP::Endpoint.parse(endpoint_url)
-	serve_path = File.expand_path("serve.rb", __dir__)
+	falcon_path = Gem.bin_path("falcon", "falcon")
 	
 	Tempfile.create(["protocol-http-executor-busy-", ".log"]) do |log|
 		pid = Process.spawn(
 			{
-				"BUSY_ENDPOINT" => endpoint_url,
+				"BACKEND" => backend,
 			},
 			RbConfig.ruby,
-			serve_path,
-			mode,
+			falcon_path,
+			"serve",
+			"--bind", endpoint_url,
+			"--count", processes.to_s,
+			"--no-restart",
+			chdir: __dir__,
 			out: log,
 			err: log,
+			pgroup: true,
 		)
 		
 		begin
@@ -150,7 +162,8 @@ def benchmark(mode, endpoint_url, expectations)
 				
 				{
 					workload: name,
-					mode: mode,
+					backend: backend,
+					processes: processes,
 					requests_per_second: REQUESTS / elapsed,
 					mean: latencies.sum / latencies.length,
 					p95: percentile(latencies, 95),
@@ -171,6 +184,7 @@ raise ArgumentError, "BUSY_REQUESTS must be positive!" unless REQUESTS.positive?
 raise ArgumentError, "BUSY_CONCURRENCY must be positive!" unless CONCURRENCY.positive?
 raise ArgumentError, "BUSY_CPU must not be negative!" if CPU.negative?
 raise ArgumentError, "BUSY_IO must not be negative!" if IO_DELAY.negative?
+raise ArgumentError, "BUSY_PROCESSES must be positive!" unless PROCESSES.positive?
 
 endpoint_url = ENV.fetch("BUSY_ENDPOINT", available_endpoint)
 expectations = {}
@@ -179,15 +193,16 @@ puts "Ruby: #{RUBY_DESCRIPTION}"
 puts "Platform: #{RUBY_PLATFORM}; processors: #{Etc.nprocessors}"
 puts "Requests: #{REQUESTS}; concurrency: #{CONCURRENCY}; CPU iterations: #{CPU}; I/O delay: #{IO_DELAY} ms"
 puts
-puts "| Workload | Mode | Requests/second | Mean latency | p95 latency |"
-puts "|---|---|---:|---:|---:|"
+puts "| Workload | Backend | Processes | Requests/second | Mean latency | p95 latency |"
+puts "|---|---|---:|---:|---:|---:|"
 
-MODES.each do |mode|
-	benchmark(mode, endpoint_url, expectations).each do |result|
+CONFIGURATIONS.each do |backend, processes|
+	benchmark(backend, processes, endpoint_url, expectations).each do |result|
 		puts format(
-			"| %<workload>s | %<mode>s | %<requests_per_second>.2f | %<mean>.2f ms | %<p95>.2f ms |",
+			"| %<workload>s | %<backend>s | %<processes>d | %<requests_per_second>.2f | %<mean>.2f ms | %<p95>.2f ms |",
 			workload: result[:workload],
-			mode: result[:mode],
+			backend: result[:backend],
+			processes: result[:processes],
 			requests_per_second: result[:requests_per_second],
 			mean: result[:mean] * 1000,
 			p95: result[:p95] * 1000,
