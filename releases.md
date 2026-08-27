@@ -1,5 +1,9 @@
 # Releases
 
+## Unreleased
+
+  - Add a Rack example using Falcon's `config/serve.rb`, Protocol::Rack, and Rack's opt-in Ractor support.
+
 ## v0.0.1
 
   - Add thread-per-request and Ruby head/4.1 Ractor-per-request HTTP execution.

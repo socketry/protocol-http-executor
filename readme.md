@@ -21,6 +21,11 @@ Please see the [project documentation](https://socketry.github.io/protocol-http-
 
   - [Design Overview](https://socketry.github.io/protocol-http-executor/guides/design-overview/index) - This guide explains how `protocol-http-executor` preserves HTTP request, response, streaming, error, and trailer semantics across an execution boundary.
 
+## Examples
+
+  - [Rack](examples/rack/readme.md) - Run the same Rack application inline, threaded, or Ractored using Falcon's `config/serve.rb` independently of `config.ru`.
+  - [Busy](example/busy/readme.md) - Compare CPU-bound, I/O-bound, and mixed workloads across execution backends.
+
 ## Semantic Transport
 
 Request and response heads are sent separately from their bodies. Body chunks are forwarded only for non-empty bodies. Trailer fields are sent after the final body chunk and applied before EOF is exposed to the receiving application.
@@ -30,6 +35,10 @@ Streamable response bodies select a direct duplex mode. Initial request-body chu
 ## Releases
 
 Please see the [project releases](https://socketry.github.io/protocol-http-executor/releases/index) for all releases.
+
+### Unreleased
+
+  - Add a Rack example using Falcon's `config/serve.rb`, Protocol::Rack, and Rack's opt-in Ractor support.
 
 ### v0.0.1
 

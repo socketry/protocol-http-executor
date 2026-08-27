@@ -19,6 +19,8 @@ end
 group :development do
 	gem "async-http"
 	gem "falcon"
+	gem "protocol-rack"
+	gem "rack", git: "https://github.com/rack/rack"
 end
 
 group :test do
