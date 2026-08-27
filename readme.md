@@ -31,7 +31,7 @@ Streamable response bodies select a direct duplex mode. Initial request-body chu
 
 Please see the [project releases](https://socketry.github.io/protocol-http-executor/releases/index) for all releases.
 
-### Unreleased
+### v0.0.1
 
   - Add thread-per-request and Ruby head/4.1 Ractor-per-request HTTP execution.
   - Preserve streamed request and response bodies, interim responses, errors, protocols, peer addresses, and trailers across the execution boundary.
