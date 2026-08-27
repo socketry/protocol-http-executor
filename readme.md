@@ -23,8 +23,8 @@ Please see the [project documentation](https://socketry.github.io/protocol-http-
 
 ## Examples
 
-  - [Rack](examples/rack/readme.md) - Run the same Rack application inline, threaded, or Ractored using Falcon's `config/serve.rb` independently of `config.ru`.
-  - [Busy](example/busy/readme.md) - Compare CPU-bound, I/O-bound, and mixed workloads across execution backends.
+  - [Rack](https://github.com/socketry/protocol-http-executor/tree/main/examples/rack) - Run the same Rack application inline, threaded, or Ractored using Falcon's `config/serve.rb` independently of `config.ru`.
+  - [Busy](https://github.com/socketry/protocol-http-executor/tree/main/example/busy) - Compare CPU-bound, I/O-bound, and mixed workloads across execution backends.
 
 ## Semantic Transport
 
