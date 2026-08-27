@@ -36,10 +36,7 @@ module Protocol
 				
 				def spawn(worker_streams)
 					descriptors = worker_streams.map(&:fileno).freeze
-					worker = ::Ractor.new(@delegate, descriptors, name: "protocol-http-executor") do |application, descriptors|
-						streams = descriptors.map{|descriptor| ::Socket.for_fd(descriptor)}
-						Protocol::HTTP::Executor::Worker.run(application, streams)
-					end
+					worker = ::Ractor.new(@delegate, descriptors, name: "protocol-http-executor"){|application, descriptors| Protocol::HTTP::Executor::Worker.run(application, descriptors.map{|descriptor| ::Socket.for_fd(descriptor)})}
 					
 					# The worker now owns the descriptors. Close these wrappers without closing
 					# the underlying descriptors:
