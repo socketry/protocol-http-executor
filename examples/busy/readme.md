@@ -7,7 +7,7 @@ This example compares inline, thread-per-request, and Ractor-per-request executi
 Change into the example directory and select the execution backend with `BACKEND`:
 
 ``` bash
-$ cd example/busy
+$ cd examples/busy
 $ BACKEND=Inline bundle exec falcon serve --bind http://127.0.0.1:9292 --count 1
 $ BACKEND=Threaded bundle exec falcon serve --bind http://127.0.0.1:9292 --count 1
 $ BACKEND=Ractored bundle exec falcon serve --bind http://127.0.0.1:9292 --count 1
