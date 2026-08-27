@@ -7,8 +7,8 @@ module Protocol
 	module HTTP
 		module Executor
 			# Executes each request in a dedicated Ruby 4.1 Ractor.
-			class Ractor < Generic
-				# Initialize a Ractor executor.
+			class Ractored < Generic
+				# Initialize a Ractored executor.
 				#
 				# @parameter delegate [Interface(:call)] A shareable HTTP application.
 				def initialize(delegate)

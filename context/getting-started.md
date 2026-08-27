@@ -15,7 +15,7 @@ $ bundle add protocol-http-executor
 `protocol-http-executor` provides middleware which reconstructs each request inside an isolated execution context and reconstructs the resulting response for the caller.
 
   - {ruby Protocol::HTTP::Executor::Threaded} creates one native thread per request.
-  - {ruby Protocol::HTTP::Executor::Ractor} creates one Ractor per request using the Ruby head/4.1 Ractor API.
+  - {ruby Protocol::HTTP::Executor::Ractored} creates one Ractor per request using the Ruby head/4.1 Ractor API.
   - {ruby Protocol::HTTP::Executor::Execution} forwards request and response bodies while preserving HTTP message semantics.
 
 Calls must run inside an Async task. This allows request input, response output, and upgraded duplex streams to make progress concurrently.
@@ -57,7 +57,7 @@ module Application
 	end
 end
 
-executor = Protocol::HTTP::Executor::Ractor.new(Application)
+executor = Protocol::HTTP::Executor::Ractored.new(Application)
 ```
 
 Ractor execution makes the default `Protocol::HTTP::Headers` policy shareable before creating workers. Custom application state and dependencies must independently satisfy Ractor isolation requirements.

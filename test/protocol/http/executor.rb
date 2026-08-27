@@ -391,9 +391,9 @@ describe Protocol::HTTP::Executor::Threaded do
 	it_behaves_like ExecutorBehavior, Protocol::HTTP::Executor::Threaded
 end
 
-if Protocol::HTTP::Executor::Ractor.supported?
-	describe Protocol::HTTP::Executor::Ractor do
-		it_behaves_like ExecutorBehavior, Protocol::HTTP::Executor::Ractor
+if Protocol::HTTP::Executor::Ractored.supported?
+	describe Protocol::HTTP::Executor::Ractored do
+		it_behaves_like ExecutorBehavior, Protocol::HTTP::Executor::Ractored
 		
 		it "rejects an unshareable application" do
 			expect do

@@ -15,7 +15,7 @@ describe Protocol::HTTP::Executor::Generic do
 	end
 end
 
-describe Protocol::HTTP::Executor::Ractor do
+describe Protocol::HTTP::Executor::Ractored do
 	it "rejects unsupported Ruby versions" do
 		executor_class = Class.new(subject) do
 			def self.supported?

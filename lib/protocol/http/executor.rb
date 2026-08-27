@@ -14,7 +14,7 @@ require_relative "executor/worker"
 require_relative "executor/execution"
 require_relative "executor/generic"
 require_relative "executor/threaded"
-require_relative "executor/ractor"
+require_relative "executor/ractored"
 
 # @namespace
 module Protocol
