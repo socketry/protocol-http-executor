@@ -3,6 +3,7 @@
 ## Unreleased
 
   - Add a Rack example using Falcon's `config/serve.rb`, Protocol::Rack, and Rack's opt-in Ractor support.
+  - Add a Falcon integration example for Shopify's Ractor-safe Writebook experiment.
 
 ## v0.0.1
 

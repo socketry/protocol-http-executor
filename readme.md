@@ -25,6 +25,7 @@ Please see the [project documentation](https://socketry.github.io/protocol-http-
 
   - [Rack](https://github.com/socketry/protocol-http-executor/tree/main/examples/rack) - Run a `config.ru` Rack application inline, threaded, or Ractored using Falcon's `config/serve.rb`.
   - [Busy](https://github.com/socketry/protocol-http-executor/tree/main/examples/busy) - Compare CPU-bound, I/O-bound, and mixed workloads across execution backends.
+  - [Writebook](https://github.com/socketry/protocol-http-executor/tree/main/examples/writebook) - Run Shopify's Ractor-safe Rails experiment using Falcon's inline, threaded, or Ractored execution backends.
 
 ## Semantic Transport
 
