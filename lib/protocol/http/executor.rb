@@ -5,6 +5,7 @@
 
 require_relative "executor/version"
 require_relative "executor/error"
+require_relative "executor/codec"
 require_relative "executor/channel"
 require_relative "executor/transport"
 require_relative "executor/request"

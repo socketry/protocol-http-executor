@@ -10,7 +10,7 @@ describe Protocol::HTTP::Executor::Generic do
 		executor = subject.new(Protocol::HTTP::Middleware::Okay)
 		
 		expect do
-			executor.send(:spawn, [])
+			executor.send(:spawn, [], Protocol::HTTP::Executor::Codec::MessagePack)
 		end.to raise_exception(NotImplementedError)
 	end
 end

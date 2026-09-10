@@ -5,6 +5,8 @@
 
 require "socket"
 
+require_relative "codec"
+
 module Protocol
 	module HTTP
 		module Executor
@@ -17,8 +19,10 @@ module Protocol
 				# Initialize a channel over the given IO object.
 				#
 				# @parameter io [IO] The connected stream.
-				def initialize(io)
+				# @parameter codec [Class] The message serialization codec.
+				def initialize(io, codec = Codec::MessagePack)
 					@io = io
+					@codec = codec.new
 					@write_mutex = Mutex.new
 					@read_closed = false
 					@write_closed = false
@@ -29,7 +33,7 @@ module Protocol
 				# @parameter type [Symbol] The message type.
 				# @parameter payload [Object] The message payload.
 				def write(type, payload = nil)
-					data = Marshal.dump([type, payload])
+					data = @codec.dump([type, payload])
 					
 					if data.bytesize > MAXIMUM_FRAME_SIZE
 						raise ArgumentError, "Frame is too large: #{data.bytesize} bytes!"
@@ -65,7 +69,7 @@ module Protocol
 						raise ClosedError, "Invalid frame size: #{length} bytes!"
 					end
 					
-					return Marshal.load(read_exactly(length))
+					return @codec.load(read_exactly(length))
 				rescue EOFError, IOError, SystemCallError => error
 					raise ClosedError, error.message
 				end

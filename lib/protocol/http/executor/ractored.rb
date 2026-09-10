@@ -8,6 +8,8 @@ module Protocol
 		module Executor
 			# Executes each request in a dedicated Ruby 4.1 Ractor.
 			class Ractored < Generic
+				CODEC = Codec::Marshal
+				
 				# Initialize a Ractored executor.
 				#
 				# @parameter delegate [Interface(:call)] A shareable HTTP application.
@@ -34,9 +36,11 @@ module Protocol
 				
 				private
 				
-				def spawn(worker_streams)
+				def spawn(worker_streams, codec)
 					descriptors = worker_streams.map(&:fileno).freeze
-					worker = ::Ractor.new(@delegate, descriptors, name: "protocol-http-executor"){|application, descriptors| Protocol::HTTP::Executor::Worker.run(application, descriptors.map{|descriptor| ::Socket.for_fd(descriptor)})}
+					worker = ::Ractor.new(@delegate, descriptors, codec, name: "protocol-http-executor") do |application, descriptors, codec|
+						Protocol::HTTP::Executor::Worker.run(application, descriptors.map{|descriptor| ::Socket.for_fd(descriptor)}, codec)
+					end
 					
 					# The worker now owns the descriptors. Close these wrappers without closing
 					# the underlying descriptors:
