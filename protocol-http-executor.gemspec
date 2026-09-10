@@ -24,5 +24,6 @@ Gem::Specification.new do |spec|
 	spec.required_ruby_version = ">= 3.3"
 	
 	spec.add_dependency "async"
+	spec.add_dependency "msgpack", "~> 1.0"
 	spec.add_dependency "protocol-http", "~> 0.70"
 end

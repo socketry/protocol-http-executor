@@ -17,8 +17,9 @@ module Protocol
 				#
 				# @parameter application [Interface(:call)] The HTTP application.
 				# @parameter streams [Array(IO)] The control and bidirectional body streams.
-				def self.run(application, streams)
-					endpoint = Transport::Endpoint.new(*streams)
+				# @parameter codec [Class] The message serialization codec.
+				def self.run(application, streams, codec = Codec::MessagePack)
+					endpoint = Transport::Endpoint.new(*streams, codec)
 					
 					Sync do
 						execute(application, endpoint)

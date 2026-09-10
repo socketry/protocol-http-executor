@@ -10,11 +10,11 @@ module Protocol
 			class Threaded < Generic
 				private
 				
-				def spawn(worker_streams)
+				def spawn(worker_streams, codec)
 					application = @delegate
 					
-					return Thread.new(application, worker_streams) do |delegate, streams|
-						Worker.run(delegate, streams)
+					return Thread.new(application, worker_streams, codec) do |delegate, streams, codec|
+						Worker.run(delegate, streams, codec)
 					end
 				end
 			end
